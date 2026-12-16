@@ -3,6 +3,7 @@
   "short_name": "إنجليزي",
   "description": "تطبيق لتعلم الإنجليزية للمتحدثين بالعربية — تركيز على القراءة والاستماع",
   "id": "/",
+  "scope": "/",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
@@ -15,13 +16,13 @@
       "src": "/icon-192.png",
       "sizes": "192x192",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icon-512.png",
       "sizes": "512x512",
       "type": "image/png",
-      "purpose": "any maskable"
+      "purpose": "any"
     },
     {
       "src": "/icon.svg",

@@ -285,14 +285,16 @@ export function playTranslatorClip(audioId, fallbackText = '', rate = preferredR
   return new Promise((resolve) => {
     if (!audioId) {
       if (typeof window !== 'undefined' && 'speechSynthesis' in window && fallbackText) {
-        const utter = new SpeechSynthesisUtterance(fallbackText);
-        utter.lang = 'en-US';
-        utter.rate = rate;
-        const v = pickBestEnglishVoice();
-        if (v) utter.voice = v;
-        utter.onend = () => resolve();
-        utter.onerror = () => resolve();
-        window.speechSynthesis.speak(utter);
+        if (window.speechSynthesis.speaking || window.speechSynthesis.pending) {
+          window.speechSynthesis.cancel();
+        }
+        const chunks = splitIntoSentences(fallbackText);
+        (async () => {
+          for (const chunk of chunks) {
+            await speakSingleChunk(chunk, rate);
+          }
+          resolve();
+        })();
       } else {
         resolve();
       }
@@ -316,7 +318,11 @@ export function playTranslatorClip(audioId, fallbackText = '', rate = preferredR
     };
     audio.play().catch(() => {
       if (translatorAudio === audio) translatorAudio = null;
-      resolve();
+      if (fallbackText) {
+        playTranslatorClip(null, fallbackText, rate).then(resolve);
+      } else {
+        resolve();
+      }
     });
   });
 }

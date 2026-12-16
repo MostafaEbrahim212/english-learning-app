@@ -1,4 +1,4 @@
-const CACHE_NAME = 'english-buddy-v21';
+const CACHE_NAME = 'english-buddy-v22';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {
@@ -24,18 +24,18 @@ self.addEventListener('fetch', (event) => {
   if (url.origin !== self.location.origin) return;
   if (url.pathname === '/sw.js') return;
 
-  // Network-first for HTML page navigations so new Hostinger deployments apply immediately
-  if (event.request.mode === 'navigate') {
+  // Network-first for HTML & manifest so new Hostinger deployments apply immediately
+  if (event.request.mode === 'navigate' || url.pathname === '/manifest.webmanifest') {
     event.respondWith(
       fetch(event.request)
         .then((response) => {
           if (response && response.status === 200) {
             const copy = response.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put('/index.html', copy));
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, copy));
           }
           return response;
         })
-        .catch(() => caches.match('/index.html'))
+        .catch(() => caches.match(event.request))
     );
     return;
   }
