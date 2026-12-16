@@ -1,4 +1,4 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { Mic, Square, Volume2, Play, CheckCircle2 } from 'lucide-react';
 import { playAudio, getVoiceSettings } from '../utils/audio';
 import HighlightText from './HighlightText';
@@ -11,11 +11,36 @@ export default function SpeakingSection({ items, onCompleteSection, isDone, onRe
   const [transcript, setTranscript] = useState('');
   const [errorMsg, setErrorMsg] = useState('');
   const mediaRecorderRef = useRef(null);
+  const micStreamRef = useRef(null);
   const chunksRef = useRef([]);
   const recognitionRef = useRef(null);
 
   const item = items[idx];
-  const SpeechRec = typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+  const isIOS = typeof navigator !== 'undefined' && /iPhone|iPad|iPod/i.test(navigator.userAgent || '');
+  const SpeechRec = !isIOS && typeof window !== 'undefined' && (window.SpeechRecognition || window.webkitSpeechRecognition);
+
+  useEffect(() => {
+    return () => {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state !== 'inactive') {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {
+          // ignore
+        }
+      }
+      if (micStreamRef.current) {
+        micStreamRef.current.getTracks().forEach((t) => t.stop());
+        micStreamRef.current = null;
+      }
+      if (recognitionRef.current) {
+        try {
+          recognitionRef.current.abort();
+        } catch {
+          // ignore
+        }
+      }
+    };
+  }, []);
 
   const startRecording = async () => {
     setErrorMsg('');
@@ -36,7 +61,12 @@ export default function SpeakingSection({ items, onCompleteSection, isDone, onRe
     }
 
     try {
-      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      let stream = micStreamRef.current;
+      const isLive = stream && stream.getAudioTracks().some((t) => t.readyState === 'live');
+      if (!isLive) {
+        stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        micStreamRef.current = stream;
+      }
       const preferredTypes = ['audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm'];
       const supportedType = preferredTypes.find((t) => {
         try {
@@ -60,7 +90,6 @@ export default function SpeakingSection({ items, onCompleteSection, isDone, onRe
         } else {
           setErrorMsg('لم يتم التقاط صوت — تأكد من إعطاء إذن الميكروفون وحاول التحدث بوضوح.');
         }
-        stream.getTracks().forEach((t) => t.stop());
       };
       mr.start(250);
       setRecording(true);
@@ -152,9 +181,11 @@ export default function SpeakingSection({ items, onCompleteSection, isDone, onRe
               className={`btn btn-sm ${i === idx ? 'btn-primary' : 'btn-secondary'}`}
               style={{ minWidth: 38, padding: '4px 10px' }}
               onClick={() => {
+                if (recording) stopRecording();
                 setIdx(i);
                 setUserAudioUrl(null);
                 setTranscript('');
+                setErrorMsg('');
               }}
             >
               {i + 1}
