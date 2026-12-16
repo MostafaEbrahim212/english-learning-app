@@ -1,0 +1,20 @@
+{
+  "name": "رفيقك للإنجليزية",
+  "short_name": "إنجليزي",
+  "description": "تطبيق لتعلم الإنجليزية للمتحدثين بالعربية — تركيز على القراءة والاستماع",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#f8fafc",
+  "theme_color": "#0f766e",
+  "dir": "rtl",
+  "lang": "ar",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
