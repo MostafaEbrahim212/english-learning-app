@@ -1,6 +1,6 @@
 import { useState, useRef } from 'react';
 import { Mic, Square, Volume2, Play, CheckCircle2 } from 'lucide-react';
-import { playAudio } from '../utils/audio';
+import { playAudio, getVoiceSettings } from '../utils/audio';
 import HighlightText from './HighlightText';
 
 export default function SpeakingSection({ items, onCompleteSection, isDone, onRecordSpeaking }) {
@@ -20,23 +20,49 @@ export default function SpeakingSection({ items, onCompleteSection, isDone, onRe
   const startRecording = async () => {
     setErrorMsg('');
     setTranscript('');
+    if (userAudioUrl) {
+      try {
+        URL.revokeObjectURL(userAudioUrl);
+      } catch {
+        // ignore
+      }
+    }
     setUserAudioUrl(null);
     chunksRef.current = [];
 
+    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
+      setErrorMsg('المتصفح لا يدعم تسجيل الصوت هنا — تأكد من فتح الموقع عبر HTTPS في Safari أو Chrome.');
+      return;
+    }
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mr = new MediaRecorder(stream);
+      const preferredTypes = ['audio/mp4', 'audio/aac', 'audio/webm;codecs=opus', 'audio/webm'];
+      const supportedType = preferredTypes.find((t) => {
+        try {
+          return MediaRecorder.isTypeSupported(t);
+        } catch {
+          return false;
+        }
+      });
+
+      const mr = supportedType ? new MediaRecorder(stream, { mimeType: supportedType }) : new MediaRecorder(stream);
       mediaRecorderRef.current = mr;
 
       mr.ondataavailable = (e) => {
-        if (e.data.size > 0) chunksRef.current.push(e.data);
+        if (e.data && e.data.size > 0) chunksRef.current.push(e.data);
       };
       mr.onstop = () => {
-        const blob = new Blob(chunksRef.current, { type: 'audio/webm' });
-        setUserAudioUrl(URL.createObjectURL(blob));
+        const finalType = mr.mimeType || supportedType || 'audio/mp4';
+        const blob = new Blob(chunksRef.current, { type: finalType });
+        if (blob.size > 0) {
+          setUserAudioUrl(URL.createObjectURL(blob));
+        } else {
+          setErrorMsg('لم يتم التقاط صوت — تأكد من إعطاء إذن الميكروفون وحاول التحدث بوضوح.');
+        }
         stream.getTracks().forEach((t) => t.stop());
       };
-      mr.start();
+      mr.start(250);
       setRecording(true);
 
       if (SpeechRec) {
@@ -63,7 +89,7 @@ export default function SpeakingSection({ items, onCompleteSection, isDone, onRe
         }
       }
     } catch {
-      setErrorMsg('من فضلك اسمح للمتصفح باستخدام الميكروفون لتسجيل صوتك.');
+      setErrorMsg('من فضلك اسمح للمتصفح باستخدام الميكروفون من إعدادات Safari لتسجيل صوتك.');
     }
   };
 
@@ -146,7 +172,9 @@ export default function SpeakingSection({ items, onCompleteSection, isDone, onRe
         <button
           className="btn btn-soft btn-block"
           onClick={() =>
-            playAudio(item.audio, item.en, 0.95, (start, len) => setWordRange({ start, len }))
+            playAudio(item.audio, item.en, getVoiceSettings().rate || 0.95, (start, len) =>
+              setWordRange({ start, len })
+            )
           }
         >
           <Volume2 size={20} />
@@ -169,15 +197,19 @@ export default function SpeakingSection({ items, onCompleteSection, isDone, onRe
               <strong>3. قارن صوتك بالأصل:</strong>
               <button
                 className="btn btn-sm btn-secondary"
-                onClick={() => new Audio(userAudioUrl).play()}
+                onClick={() => {
+                  const a = new Audio(userAudioUrl);
+                  a.play().catch(() => {});
+                }}
               >
                 <Play size={16} />
                 اسمع تسجيلك
               </button>
             </div>
-            {!SpeechRec && (
+            <audio controls src={userAudioUrl} style={{ width: '100%', height: 38 }} />
+            {(!SpeechRec || !transcript) && (
               <div className="muted" style={{ fontSize: '0.84rem' }}>
-                متصفحك الحالي لا يدعم التقييم التلقائي للنطق، لكن يمكنك الاستماع لتسجيلك ومقارنته بالصوت الأصلي.
+                يمكنك الاستماع لتسجيلك ومقارنته مباشرة بالصوت الأصلي أعلاه.
               </div>
             )}
           </div>
