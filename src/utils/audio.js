@@ -262,6 +262,65 @@ function computeWordSpans(text) {
   return spans;
 }
 
+let translatorAudio = null;
+
+export function isBookAudioPausedOrActive() {
+  return Boolean(currentAudio) && !queueState.cancelled;
+}
+
+/**
+ * Play a short word/sentence clip inside the translator popup WITHOUT
+ * cancelling or overwriting the paused book reading queue.
+ */
+export function playTranslatorClip(audioId, fallbackText = '', rate = preferredRate) {
+  if (translatorAudio) {
+    try {
+      translatorAudio.pause();
+      translatorAudio.currentTime = 0;
+    } catch {
+      // ignore
+    }
+    translatorAudio = null;
+  }
+  return new Promise((resolve) => {
+    if (!audioId) {
+      if (typeof window !== 'undefined' && 'speechSynthesis' in window && fallbackText) {
+        const utter = new SpeechSynthesisUtterance(fallbackText);
+        utter.lang = 'en-US';
+        utter.rate = rate;
+        const v = pickBestEnglishVoice();
+        if (v) utter.voice = v;
+        utter.onend = () => resolve();
+        utter.onerror = () => resolve();
+        window.speechSynthesis.speak(utter);
+      } else {
+        resolve();
+      }
+      return;
+    }
+    const audio = new Audio(`/audio/${audioId}.mp3`);
+    audio.playbackRate = rate;
+    translatorAudio = audio;
+    const done = () => {
+      if (translatorAudio === audio) translatorAudio = null;
+      resolve();
+    };
+    audio.onended = done;
+    audio.onerror = () => {
+      if (translatorAudio === audio) translatorAudio = null;
+      if (fallbackText) {
+        playTranslatorClip(null, fallbackText, rate).then(resolve);
+      } else {
+        resolve();
+      }
+    };
+    audio.play().catch(() => {
+      if (translatorAudio === audio) translatorAudio = null;
+      resolve();
+    });
+  });
+}
+
 /**
  * Play a neural TTS audio clip by ID with speed control & optional live word highlight callback.
  */

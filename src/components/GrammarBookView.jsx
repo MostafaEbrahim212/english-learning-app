@@ -23,6 +23,7 @@ import {
   pauseAudio,
   resumeAudio,
   stopAudio,
+  isBookAudioPausedOrActive,
   getVoiceSettings,
   setVoiceSettings,
 } from '../utils/audio';
@@ -66,6 +67,7 @@ export default function GrammarBookView({ completedSteps, onCompleteChapter }) {
   const lineRefs = useRef({});
   const isAutoScrollingRef = useRef(false);
   const autoScrollTimerRef = useRef(null);
+  const pausedByTranslatorRef = useRef(false);
 
   useEffect(() => {
     try {
@@ -186,10 +188,47 @@ export default function GrammarBookView({ completedSteps, onCompleteChapter }) {
         }, 650);
       }
       setPausedByScroll(false);
-      resumeAudio();
-      setReadingState('playing');
+      if (isBookAudioPausedOrActive()) {
+        resumeAudio();
+        setReadingState('playing');
+      } else if (activeLineIdx >= 0 && selectedChapter) {
+        const lines = selectedChapter.body
+          .split('\n')
+          .map((l) => l.trim())
+          .filter((l) => l.length > 2);
+        handleReadLines(
+          lines,
+          lines.slice(activeLineIdx).map((_, k) => activeLineIdx + k)
+        );
+      }
     }
   };
+
+  // Pause cleanly when translator modal opens, and resume when closed if it was playing
+  useEffect(() => {
+    const onTranslatorOpen = () => {
+      if (readingState === 'playing') {
+        pausedByTranslatorRef.current = true;
+        pauseAudio();
+        setReadingState('paused');
+      }
+    };
+    const onTranslatorClose = () => {
+      if (pausedByTranslatorRef.current) {
+        pausedByTranslatorRef.current = false;
+        if (isBookAudioPausedOrActive()) {
+          resumeAudio();
+          setReadingState('playing');
+        }
+      }
+    };
+    window.addEventListener('app:translator-open', onTranslatorOpen);
+    window.addEventListener('app:translator-close', onTranslatorClose);
+    return () => {
+      window.removeEventListener('app:translator-open', onTranslatorOpen);
+      window.removeEventListener('app:translator-close', onTranslatorClose);
+    };
+  }, [readingState]);
 
   const toggleLineSelection = (idx) => {
     setSelectedLines((prev) =>

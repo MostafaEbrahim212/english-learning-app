@@ -1,4 +1,4 @@
-const CACHE_NAME = 'english-buddy-v19';
+const CACHE_NAME = 'english-buddy-v20';
 const APP_SHELL = ['/', '/index.html', '/manifest.webmanifest', '/icon.svg', '/apple-touch-icon.png', '/icon-192.png', '/icon-512.png'];
 
 self.addEventListener('install', (event) => {

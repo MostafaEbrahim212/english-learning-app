@@ -4,7 +4,7 @@ import { UNITS } from './data/curriculum';
 import { loadState, saveState, recordActivityMinutes } from './utils/storage';
 import { createInitialSRS, reviewSRS } from './utils/srs';
 import { translateSelectionSmart } from './utils/translate';
-import { playAudio, getVoiceSettings } from './utils/audio';
+import { playTranslatorClip, getVoiceSettings } from './utils/audio';
 import OnboardingView from './components/OnboardingView';
 import HomePathView from './components/HomePathView';
 import UnitHubView from './components/UnitHubView';
@@ -42,6 +42,13 @@ export default function App() {
     const trimmed = (text || '').trim().replace(/\s+/g, ' ');
     if (!trimmed || !/[a-zA-Z]/.test(trimmed)) return;
 
+    try {
+      window.getSelection()?.removeAllRanges();
+    } catch {
+      // ignore
+    }
+    window.dispatchEvent(new CustomEvent('app:translator-open'));
+
     const isMultiWord = trimmed.split(' ').length > 1;
     const gender = getVoiceSettings().gender === 'male' ? 'book_male' : 'book_female';
 
@@ -69,9 +76,14 @@ export default function App() {
       };
       setGlobalWord(enriched);
       if (resolvedAudio) {
-        playAudio(resolvedAudio, '', getVoiceSettings().rate || 1.0);
+        playTranslatorClip(resolvedAudio, '', getVoiceSettings().rate || 1.0);
       }
     }
+  };
+
+  const closeTranslator = () => {
+    setGlobalWord(null);
+    window.dispatchEvent(new CustomEvent('app:translator-close'));
   };
 
   // Detect highlighted English word or sentence cleanly without interfering with normal clicks
@@ -486,7 +498,7 @@ export default function App() {
 
       {/* Global Long-Press / Selection Word & Sentence Translator Bottom Sheet */}
       {globalWord && (
-        <div className="modal-backdrop" onClick={() => setGlobalWord(null)}>
+        <div className="modal-backdrop" onClick={closeTranslator}>
           <div className="bottom-sheet stack" onClick={(e) => e.stopPropagation()}>
             <div className="row-between">
               <div style={{ flex: 1 }}>
@@ -495,7 +507,7 @@ export default function App() {
                 </div>
                 <span className="pill">{globalWord.pos || 'word'}</span>
               </div>
-              <button className="icon-btn" onClick={() => setGlobalWord(null)}>
+              <button className="icon-btn" onClick={closeTranslator}>
                 <X size={20} />
               </button>
             </div>
@@ -513,7 +525,7 @@ export default function App() {
             <div className={globalWord.isSentence ? 'stack' : 'grid-2'}>
               <button
                 className="btn btn-soft"
-                onClick={() => playAudio(globalWord.audio, globalWord.word, getVoiceSettings().rate || 1.0)}
+                onClick={() => playTranslatorClip(globalWord.audio, globalWord.word, getVoiceSettings().rate || 1.0)}
               >
                 <Volume2 size={18} />
                 {globalWord.isSentence ? 'اسمع الجملة' : 'اسمع النطق'}

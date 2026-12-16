@@ -79,6 +79,12 @@ textarea {
   flex-direction: column;
   background: var(--bg);
   padding-bottom: calc(98px + env(safe-area-inset-bottom));
+  -webkit-touch-callout: none;
+}
+
+::selection {
+  background: var(--primary-soft);
+  color: var(--primary-text);
 }
 
 .top-bar {
