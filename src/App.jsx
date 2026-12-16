@@ -4,7 +4,7 @@ import { UNITS } from './data/curriculum';
 import { loadState, saveState, recordActivityMinutes } from './utils/storage';
 import { createInitialSRS, reviewSRS } from './utils/srs';
 import { translateSelectionSmart } from './utils/translate';
-import { playTranslatorClip, getVoiceSettings } from './utils/audio';
+import { playTranslatorClip, stopAudio, getVoiceSettings } from './utils/audio';
 import OnboardingView from './components/OnboardingView';
 import HomePathView from './components/HomePathView';
 import UnitHubView from './components/UnitHubView';
@@ -36,17 +36,24 @@ export default function App() {
   const [globalWord, setGlobalWord] = useState(null);
   const [selectedSnippet, setSelectedSnippet] = useState('');
   const longPressTimerRef = useRef(null);
+  const justLongPressedRef = useRef(false);
   const isFirstRenderRef = useRef(true);
 
-  const openTranslator = async (text, bookAudioKey = null, surroundingSentence = null) => {
-    const trimmed = (text || '').trim().replace(/\s+/g, ' ');
-    if (!trimmed || !/[a-zA-Z]/.test(trimmed)) return;
-
+  const clearNativeSelection = () => {
     try {
       window.getSelection()?.removeAllRanges();
     } catch {
       // ignore
     }
+  };
+
+  const openTranslator = async (text, bookAudioKey = null, surroundingSentence = null) => {
+    const trimmed = (text || '').trim().replace(/\s+/g, ' ');
+    if (!trimmed || !/[a-zA-Z]/.test(trimmed)) return;
+
+    clearNativeSelection();
+    setTimeout(clearNativeSelection, 60);
+    setTimeout(clearNativeSelection, 180);
     window.dispatchEvent(new CustomEvent('app:translator-open'));
 
     const isMultiWord = trimmed.split(' ').length > 1;
@@ -89,6 +96,11 @@ export default function App() {
   // Detect highlighted English word or sentence cleanly without interfering with normal clicks
   const checkTextSelection = () => {
     setTimeout(() => {
+      if (justLongPressedRef.current || globalWord) {
+        clearNativeSelection();
+        setSelectedSnippet(null);
+        return;
+      }
       const selObj = window.getSelection();
       const sel = selObj?.toString()?.trim() || '';
       if (sel && /[a-zA-Z]{2,}/.test(sel) && sel.length <= 450) {
@@ -112,6 +124,10 @@ export default function App() {
     const clientY = e.clientY;
     const bookAudioKey = e.target.closest?.('[data-book-audio]')?.getAttribute('data-book-audio') || null;
     longPressTimerRef.current = setTimeout(() => {
+      justLongPressedRef.current = true;
+      setTimeout(() => {
+        justLongPressedRef.current = false;
+      }, 650);
       const sel = window.getSelection()?.toString()?.trim();
       if (sel && /[a-zA-Z]/.test(sel)) {
         openTranslator(sel, bookAudioKey);
@@ -169,6 +185,7 @@ export default function App() {
     if (isFirstRenderRef.current) {
       isFirstRenderRef.current = false;
     } else {
+      stopAudio();
       window.scrollTo(0, 0);
     }
   }, [nav, activeUnitId, unitTab]);
@@ -384,6 +401,7 @@ export default function App() {
   return (
     <div
       className="app-shell"
+      style={globalWord ? { userSelect: 'none', WebkitUserSelect: 'none' } : undefined}
       onPointerDown={handlePointerDown}
       onPointerUp={() => {
         cancelLongPress();
@@ -480,7 +498,7 @@ export default function App() {
         >
           <button
             className="btn btn-sm btn-primary"
-            style={{ minHeight: 36, borderRadius: 999 }}
+            style={{ minHeight: 36, borderRadius: 999, whiteSpace: 'nowrap' }}
             onClick={() => openTranslator(selectedSnippet.text, selectedSnippet.bookAudioKey)}
           >
             <Languages size={16} />
